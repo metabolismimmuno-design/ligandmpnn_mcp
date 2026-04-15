@@ -54,6 +54,10 @@ CHECKPOINT_ALIAS_MAP: Dict[str, str] = {
     # aliases kept for forward-compat if independent weights appear.
     "solublempnn_v_48_020": "proteinmpnn_v_48_020.pt",
     "solublempnn_v_48_030": "proteinmpnn_v_48_030.pt",
+    # AbMPNN: ProteinMPNN fine-tuned on SAbDab antibody structures (Exscientia, arXiv:2310.19513).
+    # Weights: https://zenodo.org/record/8164693 — downloaded into image at build time.
+    # Recommended for VHH/Ab CDR sequence design; ~60% sequence recovery vs ~35% for generic ProteinMPNN.
+    "abmpnn": "abmpnn.pt",
 }
 
 
