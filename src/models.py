@@ -232,11 +232,22 @@ class LigandMPNNDesignInput(BaseModel):
         default=None,
         description="One of 'loose' | 'strict' | None. Fixes VHH framework residues. See spec §2.1.1.",
     )
+    vhh_chain: str = Field(
+        default="A",
+        description=(
+            "Chain ID of the VHH in the input PDB. Default 'A'. "
+            "Set to 'B' when VHH comes from RFdiffusion output (chain B = binder, chain A = antigen). "
+            "Must be a single uppercase letter. Only used when vhh_framework_mode is set."
+        ),
+    )
     # Typed as List[Any] so Pydantic does NOT coerce "26" → 26; strict int
     # check is done in the _check_vhh_mode validator below.
     cdr_positions: Optional[Dict[str, List[Any]]] = Field(
         default=None,
-        description="Dict mapping chain letter to CDR residue numbers. Required for vhh_framework_mode='strict'.",
+        description=(
+            "Dict mapping chain letter to CDR residue numbers. Required for vhh_framework_mode='strict'. "
+            "Key must match vhh_chain, e.g. {'B': [26, 27, 28, ...]} when vhh_chain='B'."
+        ),
     )
 
     # ---- score hook ----
@@ -409,6 +420,15 @@ class LigandMPNNDesignInput(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def _check_vhh_chain(self) -> "LigandMPNNDesignInput":
+        if not self.vhh_chain or len(self.vhh_chain) != 1 or not self.vhh_chain.isalpha():
+            raise SchemaValidationFailure(
+                "VHH_INVALID_CHAIN",
+                f"vhh_chain must be a single letter (e.g. 'A' or 'B'), got: {self.vhh_chain!r}",
+            )
+        return self
+
+    @model_validator(mode="after")
     def _check_vhh_mode(self) -> "LigandMPNNDesignInput":
         if self.vhh_framework_mode is None:
             if self.cdr_positions is not None:
@@ -425,13 +445,15 @@ class LigandMPNNDesignInput(BaseModel):
             if self.cdr_positions is None or len(self.cdr_positions) == 0:
                 raise SchemaValidationFailure(
                     "VHH_STRICT_MISSING_CDR",
-                    "vhh_framework_mode='strict' requires cdr_positions, "
-                    'e.g. {"A": [26, 27, 28, ...]}',
+                    f"vhh_framework_mode='strict' requires cdr_positions, "
+                    f"e.g. {{'{self.vhh_chain}': [26, 27, 28, ...]}}",
                 )
-            if "A" not in self.cdr_positions:
+            if self.vhh_chain not in self.cdr_positions:
                 raise SchemaValidationFailure(
-                    "VHH_STRICT_MISSING_CHAIN_A",
-                    "cdr_positions must include chain 'A' for VHH strict mode.",
+                    "VHH_STRICT_MISSING_CHAIN",
+                    f"cdr_positions must include the VHH chain '{self.vhh_chain}' "
+                    f"(matches vhh_chain='{self.vhh_chain}'). "
+                    f"Got keys: {sorted(self.cdr_positions.keys())}",
                 )
             for chain, positions in self.cdr_positions.items():
                 if not isinstance(positions, list) or len(positions) == 0:

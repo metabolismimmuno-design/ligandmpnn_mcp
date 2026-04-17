@@ -198,6 +198,7 @@ def _normalize_params_dict(data: LigandMPNNDesignInput) -> Dict[str, Any]:
         "number_of_batches": data.number_of_batches,
         "save_stats": data.save_stats,
         "vhh_framework_mode": data.vhh_framework_mode,
+        "vhh_chain": data.vhh_chain,
         "cdr_positions": data.cdr_positions,
         "calc_score": data.calc_score,
         "score_params_str": data.score_params_str,
@@ -337,6 +338,7 @@ def ligandmpnn_design(
     number_of_batches: int = 1,
     save_stats: bool = True,
     vhh_framework_mode: Optional[str] = None,
+    vhh_chain: str = "A",
     cdr_positions: Optional[Dict[str, List[int]]] = None,
     calc_score: bool = False,
     score_params_str: Optional[str] = None,
@@ -373,9 +375,11 @@ def ligandmpnn_design(
         save_stats: Dump per-position log-prob stats file.
         vhh_framework_mode: 'loose' | 'strict' | None. Fixes VHH framework
             residues via the user's modal_ligandmpnn.py remote logic.
-            'strict' requires cdr_positions with chain 'A'.
+            'strict' requires cdr_positions with key matching vhh_chain.
+        vhh_chain: Chain ID of the VHH in the input PDB. Default 'A'. Set to
+            'B' when VHH comes from RFdiffusion output (chain B = binder).
         cdr_positions: Dict mapping chain letter to CDR residue numbers,
-            e.g. {"A": [26, 27, 28, ...]}. Required for strict mode.
+            e.g. {"B": [26, 27, 28, ...]} when vhh_chain='B'. Required for strict mode.
         calc_score: Run LigandMPNN's score.py on outputs (slow, default off).
         score_params_str: Extra params forwarded to score.py when calc_score=True.
         gpu: 'A10G' | 'A100' | None. None keeps deploy-time default (A10G).
@@ -412,6 +416,7 @@ def ligandmpnn_design(
                 "number_of_batches": number_of_batches,
                 "save_stats": save_stats,
                 "vhh_framework_mode": vhh_framework_mode,
+                "vhh_chain": vhh_chain,
                 "cdr_positions": cdr_positions,
                 "calc_score": calc_score,
                 "score_params_str": score_params_str,
@@ -485,6 +490,7 @@ def ligandmpnn_design(
             extract_chains=validated.extract_chains,
             vhh_framework_mode=validated.vhh_framework_mode,
             cdr_positions=cdr_positions_json,
+            vhh_chain=validated.vhh_chain,
         )
     except Exception as e:
         return classify_modal_exception(e)
